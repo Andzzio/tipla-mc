@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["tipla-mc-cli", "tipla-mc-core"]
