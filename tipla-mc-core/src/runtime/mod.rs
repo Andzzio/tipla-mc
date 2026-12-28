@@ -14,13 +14,13 @@ use crate::paths::app_paths::AppPaths;
 pub mod paper;
 
 pub trait ServerRuntime {
-    fn install_java() -> impl std::future::Future<Output = anyhow::Result<()>> + Send {
-        async {
+    fn install_java(version: u32) -> impl std::future::Future<Output = anyhow::Result<()>> + Send {
+        async move {
             let data_path = AppPaths::new().data;
             let java_dir_path = data_path.join("java");
             create_dir_all(&java_dir_path).await?;
             let mut response = reqwest::get(format!(
-                "https://api.adoptium.net/v3/binary/latest/25/ga/{}/{}/jdk/hotspot/normal/eclipse",
+                "https://api.adoptium.net/v3/binary/latest/{version}/ga/{}/{}/jdk/hotspot/normal/eclipse",
                 env::consts::OS,
                 env::consts::ARCH
             ))
@@ -75,13 +75,13 @@ pub trait ServerRuntime {
                 }
                 _ => {}
             }
-            if java_dir_path.join("java25").exists() {
-                remove_dir_all(&java_dir_path.join("java25")).await?;
+            if java_dir_path.join(format!("java{version}")).exists() {
+                remove_dir_all(&java_dir_path.join(format!("java{version}"))).await?;
             }
             let mut entries = read_dir(&java_dir_path).await?;
             while let Some(entry) = entries.next_entry().await? {
-                if entry.path().is_dir() {
-                    rename(&entry.path(), &java_dir_path.join("java25")).await?;
+                if entry.path().is_dir() && entry.file_name().to_string_lossy().starts_with("jdk") {
+                    rename(&entry.path(), &java_dir_path.join(format!("java{version}"))).await?;
                 }
             }
             remove_file(&java_compressed_path).await?;
@@ -99,4 +99,5 @@ pub trait ServerRuntime {
             .output()
             .is_ok_and(|out| out.status.success())
     }
+    fn install_paper() -> impl std::future::Future<Output = anyhow::Result<()>> + Send;
 }
